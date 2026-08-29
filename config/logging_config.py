@@ -29,9 +29,13 @@ def setup_logging(app):
     # Визначаємо рівень логування
     log_level = os.environ.get('LOG_LEVEL', 'INFO').upper()
     app.logger.setLevel(getattr(logging, log_level))
-    
-    # Structured JSON logging для production
-    if app.config.get('ENV') == 'production':
+
+    # Structured JSON logging для production. app.config['ENV'] не існує у
+    # Flask 3.x (прибрали в 2.3+) - .get('ENV') завжди повертав None, тому ця
+    # гілка ніколи не спрацьовувала в реальному production. FLASK_ENV - те
+    # саме джерело істини, яким вже користується app.py (рядок з
+    # 'SmartShop AI application starting...').
+    if os.environ.get('FLASK_ENV', 'production') == 'production':
         # JSON formatter
         json_formatter = jsonlogger.JsonFormatter(
             '%(timestamp)s %(level)s %(name)s %(message)s %(pathname)s %(lineno)d',
@@ -85,7 +89,7 @@ def setup_logging(app):
         app.logger.addHandler(file_handler)
     
     app.logger.info('Logging configured successfully', extra={
-        'environment': app.config.get('ENV'),
+        'environment': os.environ.get('FLASK_ENV', 'production'),
         'log_level': log_level
     })
 
@@ -116,7 +120,7 @@ def setup_sentry(app):
         from sentry_sdk.integrations.flask import FlaskIntegration
         from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
         
-        environment = os.environ.get('SENTRY_ENVIRONMENT', app.config.get('ENV', 'development'))
+        environment = os.environ.get('SENTRY_ENVIRONMENT', os.environ.get('FLASK_ENV', 'production'))
         
         sentry_sdk.init(
             dsn=sentry_dsn,
