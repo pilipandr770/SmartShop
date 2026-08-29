@@ -353,6 +353,85 @@ def _auto_create_shipment(order, task, carrier_code, service_code):
         current_app.logger.warning(f"Automatic shipment creation error for order #{order.id}: {e}")
 
 
+def _auto_place_supplier_order(order):
+    """
+    Автоматично створює замовлення у постачальника (CJ Dropshipping) для
+    всіх позицій щойно оплаченого Order, товар яких прив'язаний через
+    SupplierProductLink. Ніколи не пробрасує виняток назовні - збій
+    постачальника не повинен ламати підтвердження оплати клієнту; в
+    такому разі SupplierOrder лишається зі статусом FAILED і
+    error_message, а адмін бачить це в кабінеті (аналогічно тому, як
+    WarehouseTask лишається з порожнім tracking_number при збої
+    _auto_create_shipment).
+
+    ВАЖЛИВО: якщо в замовленні є товари від РІЗНИХ постачальників
+    (SupplierProductLink.supplier_account_id різні) - це MVP не
+    підтримує групування у декілька SupplierOrder. Для першої версії
+    очікується один активний SupplierAccount (CJ) на магазин.
+    """
+    from models.dropshipping import SupplierProductLink, SupplierOrder, SupplierOrderStatus
+    from services.dropshipping.registry import build_provider, persist_tokens_if_changed
+    from services.dropshipping.base import SupplierAddress, SupplierOrderLine, SupplierProviderError
+
+    links = []
+    for item in order.items:
+        if not item.product_id:
+            continue
+        link = SupplierProductLink.query.filter_by(
+            store_id=order.store_id, product_id=item.product_id
+        ).first()
+        if link:
+            links.append((link, item))
+
+    if not links:
+        return  # звичайне замовлення без дропшип-товарів - нічого робити
+
+    supplier_account = links[0][0].supplier_account
+    if not supplier_account or not supplier_account.is_enabled:
+        return
+
+    existing = SupplierOrder.query.filter_by(order_id=order.id).first()
+    if existing:
+        return  # ідемпотентність - checkout_success може викликатись повторно
+
+    supplier_order = SupplierOrder(
+        store_id=order.store_id,
+        order_id=order.id,
+        supplier_account_id=supplier_account.id,
+        status=SupplierOrderStatus.PENDING,
+    )
+    db.session.add(supplier_order)
+    db.session.commit()
+
+    try:
+        provider = build_provider(supplier_account)
+        if provider is None:
+            raise SupplierProviderError(f"Немає реалізації провайдера для {supplier_account.supplier_type}")
+
+        lines = [
+            SupplierOrderLine(external_vid=link.external_vid, quantity=item.quantity)
+            for link, item in links
+        ]
+        address = SupplierAddress.from_order(order)
+
+        result = provider.create_order(lines, address, reference=order.order_number or str(order.id))
+        persist_tokens_if_changed(supplier_account, provider)
+
+        supplier_order.external_order_id = result.external_order_id
+        supplier_order.external_order_code = result.external_order_code
+        supplier_order.status = SupplierOrderStatus.CREATED
+        supplier_order.tracking_number = result.tracking_number
+        supplier_order.carrier_name = result.carrier_name
+        db.session.commit()
+
+    except SupplierProviderError as e:
+        current_app.logger.warning(f"Автоматичне замовлення у постачальника не вдалося для order #{order.id}: {e}")
+        supplier_order.mark_failed(str(e))
+    except Exception as e:
+        current_app.logger.warning(f"Помилка supplier-замовлення для order #{order.id}: {e}")
+        supplier_order.mark_failed(str(e))
+
+
 @checkout_bp.route("/checkout/success")
 def checkout_success():
     """Сторінка успішної оплати."""
@@ -403,6 +482,7 @@ def checkout_success():
                             metadata.get("shipping_carrier"),
                             metadata.get("shipping_service_code"),
                         )
+                        _auto_place_supplier_order(order)
                 except Exception:
                     pass  # Якщо модуль складу не доступний
 
@@ -498,6 +578,7 @@ def stripe_webhook():
                             webhook_metadata.get("shipping_carrier"),
                             webhook_metadata.get("shipping_service_code"),
                         )
+                        _auto_place_supplier_order(order)
                 except Exception:
                     pass  # Якщо модуль складу не доступний
 

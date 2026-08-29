@@ -1,0 +1,115 @@
+{% extends 'admin/layout.html' %}
+{% block title %}{{ _('Дропшиппінг - Адмін панель') }}{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>📦 {{ _('Дропшиппінг') }}</h1>
+    <p class="page-subtitle">{{ _('Товари постачальника автоматично продаються з вашого магазину і відправляються напряму клієнту') }}</p>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, message in messages %}
+        <div class="alert alert-{{ category }}">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+{% if not account %}
+<div class="card">
+    <div class="card-header"><h3>{{ _('Підключити постачальника') }}</h3></div>
+    <p style="padding: 0 1rem; color: var(--text-muted); font-size: 0.9rem;">
+        {{ _('Наразі підтримується CJ Dropshipping. Товари з їхнього каталогу можна одразу додавати в магазин, а замовлення після оплати автоматично підуть постачальнику і оплатяться з вашого балансу CJ.') }}
+    </p>
+    <div style="padding: 1rem;">
+        <a href="{{ url_for('dropshipping.dropshipping_connect') }}" class="btn">+ CJ Dropshipping</a>
+    </div>
+</div>
+{% else %}
+
+<div class="card" style="margin-bottom: 2rem;">
+    <div class="card-header"><h3>{{ account.supplier_label }}</h3></div>
+    <table class="admin-table">
+        <tbody>
+            <tr>
+                <td>{{ _('Режим') }}</td>
+                <td>{% if account.is_sandbox %}🧪 Sandbox{% else %}🟢 Production{% endif %}</td>
+            </tr>
+            <tr>
+                <td>{{ _('Статус') }}</td>
+                <td>{% if account.is_enabled %}✅ {{ _('Увімкнено') }}{% else %}⏸️ {{ _('Вимкнено') }}{% endif %}</td>
+            </tr>
+            <tr>
+                <td>{{ _('Прив\'язаних товарів') }}</td>
+                <td>{{ linked_count }}</td>
+            </tr>
+        </tbody>
+    </table>
+    <div style="padding: 1rem;">
+        <form method="POST" action="{{ url_for('dropshipping.dropshipping_disconnect') }}"
+              onsubmit="return confirm('{{ _('Відключити постачальника? Вже прив\'язані товари лишаться в магазині, але без автовідправки замовлень.') }}');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-outline" style="color:#ef4444;border-color:#ef4444;">
+                🗑️ {{ _('Відключити') }}
+            </button>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header"><h3>🔍 {{ _('Каталог постачальника') }}</h3></div>
+    <div style="padding: 1rem;">
+        <input type="text" id="ds-search" placeholder="{{ _('Пошук товарів (напр. hoodie)') }}"
+               style="width:100%; padding:0.6rem; margin-bottom:1rem;">
+        <div id="ds-results" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap:1rem;"></div>
+    </div>
+</div>
+
+<script>
+// Мінімальний AJAX-пошук по /admin/dropshipping/catalog - навмисно без
+// фреймворків, щоб не тягнути залежності лише заради однієї сторінки.
+const dsSearchInput = document.getElementById('ds-search');
+const dsResults = document.getElementById('ds-results');
+let dsTimer = null;
+
+dsSearchInput.addEventListener('input', () => {
+    clearTimeout(dsTimer);
+    dsTimer = setTimeout(dsSearch, 400);
+});
+
+// Назви товарів у каталозі CJ - це чужий, непідконтрольний нам текст
+// (будь-який продавець CJ міг назвати товар як завгодно) - вставляти
+// його в innerHTML без екранування було б XSS-дірою на адмінській
+// сторінці. escapeHtml() перетворює керівні символи на entity перед
+// підстановкою в шаблонний рядок.
+function escapeHtml(value) {
+    const div = document.createElement('div');
+    div.textContent = value == null ? '' : String(value);
+    return div.innerHTML;
+}
+
+async function dsSearch() {
+    const q = dsSearchInput.value.trim();
+    dsResults.innerHTML = '<p>{{ _("Пошук...") }}</p>';
+    const resp = await fetch(`{{ url_for('dropshipping.dropshipping_catalog') }}?q=${encodeURIComponent(q)}`);
+    const data = await resp.json();
+    if (data.error) {
+        dsResults.innerHTML = `<p style="color:#ef4444;">${escapeHtml(data.error)}</p>`;
+        return;
+    }
+    dsResults.innerHTML = data.products.map(p => `
+        <div class="card" style="padding:0.75rem;">
+            <img src="${escapeHtml(p.image_url || '')}" style="width:100%; aspect-ratio:1; object-fit:cover; border-radius:4px;">
+            <p style="font-size:0.85rem; margin:0.5rem 0;">${escapeHtml(p.name)}</p>
+            <p style="font-size:0.8rem; color:var(--text-muted);">$${escapeHtml(p.base_cost_price)}${p.delivery_days ? ' · ' + escapeHtml(p.delivery_days) + ' {{ _("дн.") }}' : ''}</p>
+            <a href="/admin/dropshipping/catalog/${encodeURIComponent(p.external_pid)}/link" class="btn btn-outline" style="width:100%; text-align:center;">
+                {{ _('Додати в магазин') }}
+            </a>
+        </div>
+    `).join('');
+}
+
+dsSearch();  // початкове завантаження без ключового слова (трендові товари)
+</script>
+
+{% endif %}
+{% endblock %}

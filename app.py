@@ -1089,6 +1089,7 @@ def create_app():
     from routes.storefront import storefront_bp
     from routes.cart import cart_bp
     from routes.checkout import checkout_bp
+    from routes.dropshipping import dropshipping_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(cabinet_bp)
@@ -1110,6 +1111,7 @@ def create_app():
     app.register_blueprint(storefront_bp)
     app.register_blueprint(cart_bp)
     app.register_blueprint(checkout_bp)
+    app.register_blueprint(dropshipping_bp)
 
     # ----- ПЕРЕКЛЮЧЕННЯ МОВИ -----
 

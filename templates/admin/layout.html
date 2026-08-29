@@ -358,6 +358,9 @@
             <a href="{{ url_for('settings.admin_shipping_settings') }}" class="nav-link{% if request.endpoint in ['settings.admin_shipping_settings', 'settings.admin_shipping_account_new', 'settings.admin_shipping_account_edit'] %} active{% endif %}">
                 <span class="nav-icon">🚚</span> {{ _('Доставка') }}
             </a>
+            <a href="{{ url_for('dropshipping.dropshipping_home') }}" class="nav-link{% if request.endpoint and request.endpoint.startswith('dropshipping.') %} active{% endif %}">
+                <span class="nav-icon">📦</span> {{ _('Дропшиппінг') }}
+            </a>
             <a href="{{ url_for('accounting.admin_accounting') }}" class="nav-link{% if request.endpoint and request.endpoint.startswith('accounting.') %} active{% endif %}">
                 <span class="nav-icon">🧾</span> {{ _('Бухгалтерія') }}
             </a>
