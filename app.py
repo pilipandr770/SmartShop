@@ -1090,7 +1090,13 @@ def create_app():
     from routes.cart import cart_bp
     from routes.checkout import checkout_bp
     from routes.dropshipping import dropshipping_bp
+    from routes.api_v1 import api_bp
+    from routes.admin_api_tokens import api_tokens_bp
 
+    # /api/v1 - лише Bearer-токени, без сесій/кук, тож CSRF тут не застосовний.
+    csrf.exempt(api_bp)
+    app.register_blueprint(api_bp)
+    app.register_blueprint(api_tokens_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(cabinet_bp)
     app.register_blueprint(signup_bp)
