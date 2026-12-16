@@ -335,3 +335,59 @@ def test_other_owner_cannot_manage_tokens(client, app, api):
     r = client.post(f"/admin/api-tokens/{api['tok_a_id']}/revoke", headers={"Host": store_host(a['slug'])})
     # без сесії на хості a - редірект на вхід, не відкликання
     assert r.status_code in (302, 403)
+
+
+# --- Описи пресетів, ШІ-продавець/блогер, план блогу ----------------------------
+
+def test_store_has_preset_details(client, api):
+    d = client.get("/api/v1/store", headers=H(api["raw_ro"])).get_json()
+    themes = d["preset_details"]["theme_preset"]
+    assert set(themes) == set(d["presets"]["theme_preset"])
+    assert themes["slate_light"]["is_dark"] is False and themes["slate_light"]["accent"].startswith("#")
+    assert "family" in d["preset_details"]["font_preset"]["system_sans"]
+    assert d["preset_details"]["homepage_layout"]["categories_first"]["description"]
+
+
+def test_ai_settings_text_only(client, app, api):
+    h = H(api["raw_a"])
+    d = client.get("/api/v1/ai-settings", headers=H(api["raw_ro"])).get_json()
+    assert "readonly" in d and "chatbot_enabled" in d["readonly"]
+    assert client.patch("/api/v1/ai-settings", json={"chatbot_name": "x"}, headers=H(api["raw_ro"])).status_code == 403
+    for bad in ({"chatbot_enabled": False}, {"auto_publish": True}, {"blogger_auto_generate": True},
+                {"chatbot_temperature": 2}, {"generate_images": True}, {"chatbot_tone": "evil"},
+                {"blogger_language": "fr"}, {"blogger_min_words": 50},
+                {"blogger_min_words": 2000, "blogger_max_words": 1000}):
+        assert client.patch("/api/v1/ai-settings", json=bad, headers=h).status_code == 422, bad
+    r = client.patch("/api/v1/ai-settings", json={
+        "chatbot_name": "Röstmeister <Bot>", "chatbot_tone": "professional",
+        "chatbot_system_prompt": "Du bist der Verkaufsberater der Rösterei. Antworte auf Deutsch.",
+        "blogger_language": "de", "blogger_style": "informative",
+        "blogger_default_keywords": "Kaffee, Rösterei", "blogger_min_words": 600, "blogger_max_words": 1200,
+    }, headers=h)
+    assert r.status_code == 200, r.get_json()
+    with app.app_context():
+        from models.blog import AISettings
+        a = AISettings.get_or_create(api["a"]["store_id"])
+        assert a.chatbot_name == "Röstmeister Bot" and a.blogger_language == "de"
+        assert a.blogger_auto_generate is False or a.blogger_auto_generate is None
+        other = AISettings.get_or_create(api["b"]["store_id"])
+        assert other.chatbot_name != a.chatbot_name
+
+
+def test_blog_plans_pending_only(client, app, api):
+    from datetime import date, timedelta
+    h = H(api["raw_a"])
+    tomorrow = (date.today() + timedelta(days=1)).isoformat()
+    for bad in ({"topic": "x"}, {"topic": "x", "plan_date": "2001-01-01"},
+                {"topic": "x", "plan_date": (date.today() + timedelta(days=400)).isoformat()},
+                {"plan_date": tomorrow}, {"topic": "x", "plan_date": tomorrow, "status": "published"}):
+        assert client.post("/api/v1/blog-plans", json=bad, headers=h).status_code == 422, bad
+    r = client.post("/api/v1/blog-plans", json={
+        "plan_date": tomorrow, "topic": "Filterkaffee richtig brühen", "keywords": "Filterkaffee, Brühen",
+        "target_audience": "Kaffee-Einsteiger",
+    }, headers=h)
+    assert r.status_code == 201, r.get_json()
+    assert r.get_json()["status"] == "pending"
+    items = client.get("/api/v1/blog-plans", headers=h).get_json()["items"]
+    assert [i["topic"] for i in items] == ["Filterkaffee richtig brühen"]
+    assert client.get("/api/v1/blog-plans", headers=H(api["raw_b"])).get_json()["items"] == []
