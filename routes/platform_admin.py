@@ -214,3 +214,90 @@ def stop_impersonating():
     login_user(original)
     flash(_("Ви повернулися до панелі платформи."), "success")
     return redirect(_platform_admin_url())
+
+
+# ---------------------------------------------------------------------------
+# Партнерські промокоди (services/promos.py)
+# ---------------------------------------------------------------------------
+
+@platform_admin_bp.route("/promos")
+@platform_owner_required
+def promos_page():
+    from models.promo import PromoCode, PromoRedemption
+    codes = PromoCode.query.order_by(PromoCode.created_at.desc()).all()
+    rows = PromoRedemption.query.order_by(PromoRedemption.created_at.desc()).limit(300).all()
+    stats = {}
+    for r in PromoRedemption.query.all():
+        s = stats.setdefault(r.promo_id, {"n": 0, "open": 0, "paid": 0})
+        s["n"] += 1
+        if r.status in ("pending", "approved"):
+            s["open"] += r.commission_cents
+        elif r.status == "paid":
+            s["paid"] += r.commission_cents
+    return render_template("platform_admin/promos.html", codes=codes, rows=rows, stats=stats)
+
+
+@platform_admin_bp.route("/promos", methods=["POST"])
+@platform_owner_required
+def promos_create():
+    from datetime import datetime as _dt
+    from services import promos
+    f = request.form
+    expires_at = None
+    if f.get("expires_at"):
+        try:
+            expires_at = _dt.strptime(f["expires_at"], "%Y-%m-%d")
+        except ValueError:
+            flash(_("Дата закінчення: формат РРРР-ММ-ДД."), "danger")
+            return redirect(url_for("platform_admin.promos_page"))
+    promo, err = promos.create_code(code=f.get("code", ""), percent_off=f.get("percent_off"),
+                                    commission_percent=f.get("commission_percent") or 0,
+                                    payee_name=f.get("payee_name", ""), payee_email=f.get("payee_email", ""),
+                                    note=f.get("note", ""), max_redemptions=f.get("max_redemptions") or None,
+                                    expires_at=expires_at)
+    if promo is None:
+        flash(err, "danger")
+    else:
+        current_app.logger.info("promo created by %s: %s", current_user.id, promo.code)
+        flash(_("Код %(code)s створено.") % {"code": promo.code}, "success")
+    return redirect(url_for("platform_admin.promos_page"))
+
+
+@platform_admin_bp.route("/promos/<int:promo_id>/deactivate", methods=["POST"])
+@platform_owner_required
+def promos_deactivate(promo_id):
+    from models.promo import PromoCode
+    from services import promos
+    promo = PromoCode.query.get_or_404(promo_id)
+    if promos.deactivate(promo):
+        flash(_("Код %(code)s вимкнено.") % {"code": promo.code}, "success")
+    else:
+        flash(_("Stripe не вимкнув код, спробуйте пізніше."), "danger")
+    return redirect(url_for("platform_admin.promos_page"))
+
+
+@platform_admin_bp.route("/promos/approve-due", methods=["POST"])
+@platform_owner_required
+def promos_approve_due():
+    from services import promos
+    n = promos.approve_due()
+    flash(_("До виплати переведено: %(n)s.") % {"n": n}, "success")
+    return redirect(url_for("platform_admin.promos_page"))
+
+
+@platform_admin_bp.route("/promos/redemptions/<int:rid>/<action>", methods=["POST"])
+@platform_owner_required
+def promos_redemption_action(rid, action):
+    from datetime import datetime as _dt
+    from models.promo import PromoRedemption
+    r = PromoRedemption.query.get_or_404(rid)
+    if action == "paid" and r.status == "approved":
+        r.status, r.paid_at = "paid", _dt.utcnow()
+    elif action == "void" and r.status in ("pending", "approved"):
+        r.status, r.void_reason = "void", "operator"
+    else:
+        flash(_("Цю дію для цього запису виконати не можна."), "danger")
+        return redirect(url_for("platform_admin.promos_page"))
+    db.session.commit()
+    current_app.logger.info("promo redemption %s -> %s by %s", r.id, action, current_user.id)
+    return redirect(url_for("platform_admin.promos_page"))

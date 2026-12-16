@@ -79,6 +79,10 @@ class Store(db.Model):
     terms_accepted_at = db.Column(db.DateTime, nullable=True)
     business_purpose_confirmed_at = db.Column(db.DateTime, nullable=True)
 
+    # Партнерський промокод, з яким магазин зареєструвався (models/promo.py):
+    # знижка на перший платіж підписки і комісія партнеру.
+    promo_code_id = db.Column(db.Integer, db.ForeignKey("promo_codes.id"), nullable=True)
+
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -121,3 +125,4 @@ class Store(db.Model):
             custom_domain_verified=True,
             is_deleted=False,
         ).first()
+from models import promo as _promo  # noqa: E402,F401  (таблиця promo_codes для FK promo_code_id)

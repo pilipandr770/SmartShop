@@ -582,6 +582,29 @@ def stripe_webhook():
                 except Exception:
                     pass  # Якщо модуль складу не доступний
 
+    elif event["type"] == "invoice.paid":
+        # Перший платний рахунок підписки магазину: облік партнерського промокоду.
+        invoice = event["data"]["object"]
+        from services import promos
+        sub_id = promos.invoice_subscription_id(invoice)
+        store = Store.query.filter_by(stripe_subscription_id=sub_id).first() if sub_id else None
+        if store is None and invoice.get("customer"):
+            store = Store.query.filter_by(stripe_customer_id=invoice.get("customer")).first()
+        try:
+            promos.record_invoice_paid(store, invoice)
+        except Exception as exc:  # облік не повинен ламати webhook
+            db.session.rollback()
+            current_app.logger.error("promo redemption failed: %s", exc)
+
+    elif event["type"] in ("charge.refunded", "charge.dispute.created"):
+        from services import promos
+        obj = event["data"]["object"]
+        if event["type"] == "charge.refunded":
+            promos.void_by_payment(payment_intent=obj.get("payment_intent"), charge_id=obj.get("id"), reason="refund")
+        else:
+            promos.void_by_payment(payment_intent=obj.get("payment_intent"), charge_id=obj.get("charge"),
+                                   reason="dispute")
+
     elif event["type"] in ("customer.subscription.updated", "customer.subscription.deleted"):
         # Синхронізуємо статус підписки Store (оплата не пройшла, скасування тощо)
         subscription_data = event["data"]["object"]
