@@ -8,7 +8,13 @@ REST API /api/v1 для зовнішніх агентів (напр. ШІ-фри
   сесій/кук; магазин визначається токеном;
 - права (scopes): read / catalog:write / content:write;
 - allowlist полів - тільки вітрина. Немає доступу до замовлень, клієнтів,
-  користувачів, оплат, Stripe, юридичних, B2B, ШІ-інструкцій, коду в <head>;
+  користувачів, оплат, Stripe, юридичних, B2B, доставки, коду в <head>;
+- ШІ-продавець і ШІ-блогер: лише тексти/стиль (ім'я, тон, інструкції,
+  ключові слова); вмикання, автогенерація, автопублікація, картинки,
+  автопереклад і параметри моделі - тільки власник (це витрати платформи);
+  платформний "фундамент" промпту (services/ai_guardrails.py) API не змінює;
+- план блогу: лише нові теми зі статусом pending; генерує статті власник
+  (або його власний перемикач автогенерації);
 - нічого не видаляється; нові товари створюються вимкненими (is_active=False),
   блог - лише чернетки; публікує власник сам;
 - кожен виклик пишеться в лог з префіксом токена.
@@ -16,7 +22,7 @@ REST API /api/v1 для зовнішніх агентів (напр. ШІ-фри
 import io
 import re
 import uuid
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from functools import wraps
 
 from flask import Blueprint, jsonify, request, g, current_app, abort, url_for
@@ -25,7 +31,7 @@ from extensions import db, limiter
 from models.api_token import (
     ApiToken, SCOPE_READ, SCOPE_CATALOG_WRITE, SCOPE_CONTENT_WRITE, hash_token,
 )
-from models.blog import BlogPost, BlogPostStatus
+from models.blog import AISettings, BlogPlan, BlogPost, BlogPostStatus
 from models.homepage_block import HomepageBlock, LINK_TYPE_CHOICES
 from models.product import Category, Image, Product
 from models.settings import SiteSettings
@@ -366,6 +372,32 @@ def _blog_dict(p, full=False):
 # Магазин і налаштування
 # ---------------------------------------------------------------------------
 
+THEME_DETAIL_KEYS = ("is_dark", "bg_main", "bg_card", "accent", "text_main", "text_muted")
+
+
+def _preset_details():
+    """Опис кожного пресету, щоб агент обирав дизайн не наосліп: кольори теми,
+    сімейство шрифту, опис розкладки, базовий розмір шрифту."""
+    return {
+        "theme_preset": {
+            k: {"label": str(v["label"]), **{f: v[f] for f in THEME_DETAIL_KEYS}}
+            for k, v in theme_presets.THEME_PRESETS.items()
+        },
+        "font_preset": {
+            k: {"label": str(v["label"]), "family": v["family"]}
+            for k, v in theme_presets.FONT_PRESETS.items()
+        },
+        "homepage_layout": {
+            k: {"label": str(v["label"]), "description": str(v["description"])}
+            for k, v in theme_presets.HOMEPAGE_LAYOUTS.items()
+        },
+        "font_size_preset": {
+            k: {"label": str(v["label"]), "base_size": v["base_size"]}
+            for k, v in theme_presets.FONT_SIZE_PRESETS.items()
+        },
+    }
+
+
 @api_bp.route("/store", methods=["GET"])
 @require_scope(SCOPE_READ)
 def get_store():
@@ -383,6 +415,7 @@ def get_store():
         "presets": {
             field: sorted(options.keys()) for field, options in SETTINGS_PRESET_FIELDS.items()
         },
+        "preset_details": _preset_details(),
         "homepage_link_types": list(LINK_TYPE_CHOICES),
     })
 
@@ -752,3 +785,141 @@ def update_blog_post(post_id):
     _apply_blog(p, _json_body(), creating=False)
     db.session.commit()
     return jsonify(_blog_dict(p, full=True))
+
+
+
+# ---------------------------------------------------------------------------
+# ШІ-продавець і ШІ-блогер (лише тексти та стиль)
+# ---------------------------------------------------------------------------
+
+AI_TEXT_FIELDS = {
+    # поле: (макс. довжина, багаторядкове)
+    "chatbot_name": (100, False),
+    "chatbot_system_prompt": (4000, True),
+    "chatbot_custom_instructions": (4000, True),
+    "chatbot_forbidden_topics": (2000, True),
+    "blogger_name": (100, False),
+    "blogger_default_keywords": (1000, True),
+    "blogger_seo_instructions": (4000, True),
+    "blogger_article_structure": (4000, True),
+}
+AI_CHOICE_FIELDS = {
+    "chatbot_tone": ("friendly", "professional", "casual"),
+    "blogger_style": ("informative", "entertaining", "professional"),
+    "blogger_language": ("uk", "en", "de"),
+}
+AI_INT_FIELDS = {"blogger_min_words": (200, 3000), "blogger_max_words": (300, 5000)}
+AI_WRITE_FIELDS = set(AI_TEXT_FIELDS) | set(AI_CHOICE_FIELDS) | set(AI_INT_FIELDS)
+# Тільки для читання: вмикання, автоматизація і параметри моделі - рішення власника.
+AI_READONLY_FIELDS = (
+    "chatbot_enabled", "blogger_enabled", "auto_publish", "publish_time", "blogger_auto_generate",
+    "generate_images", "image_style", "auto_translate", "auto_translate_languages",
+    "chatbot_max_tokens", "chatbot_temperature",
+)
+
+
+def _ai_dict(a):
+    d = {f: getattr(a, f) for f in sorted(AI_WRITE_FIELDS)}
+    d["readonly"] = {f: getattr(a, f) for f in AI_READONLY_FIELDS}
+    d["choices"] = {f: list(v) for f, v in AI_CHOICE_FIELDS.items()}
+    return d
+
+
+@api_bp.route("/ai-settings", methods=["GET"])
+@require_scope(SCOPE_READ)
+def get_ai_settings():
+    return jsonify(_ai_dict(AISettings.get_or_create(g.store.id)))
+
+
+@api_bp.route("/ai-settings", methods=["PATCH"])
+@require_scope(SCOPE_CONTENT_WRITE)
+def patch_ai_settings():
+    data = _json_body()
+    _reject_unknown(data, AI_WRITE_FIELDS)
+    a = AISettings.get_or_create(g.store.id)
+    changes = {}
+    for field, value in data.items():
+        if field in AI_TEXT_FIELDS:
+            max_len, multiline = AI_TEXT_FIELDS[field]
+            changes[field] = _plain(value, field, max_len, multiline=multiline)
+        elif field in AI_CHOICE_FIELDS:
+            if value not in AI_CHOICE_FIELDS[field]:
+                raise ApiError(422, "invalid_choice", f"Unknown value for '{field}'", field)
+            changes[field] = value
+        else:
+            lo, hi = AI_INT_FIELDS[field]
+            changes[field] = _int(value, field, lo, hi)
+    lo_words = changes.get("blogger_min_words", a.blogger_min_words or 500)
+    hi_words = changes.get("blogger_max_words", a.blogger_max_words or 1500)
+    if lo_words > hi_words:
+        raise ApiError(422, "invalid", "'blogger_min_words' must not exceed 'blogger_max_words'")
+    for field, value in changes.items():
+        setattr(a, field, value)
+    db.session.commit()
+    return jsonify(_ai_dict(a))
+
+
+# ---------------------------------------------------------------------------
+# План блогу (теми для ШІ-блогера)
+# ---------------------------------------------------------------------------
+
+BLOG_PLAN_FIELDS = ("plan_date", "topic", "keywords", "target_audience", "additional_instructions")
+MAX_PENDING_PLANS = 60
+MAX_PLAN_DAYS_AHEAD = 180
+
+
+def _plan_dict(p):
+    return {
+        "id": p.id,
+        "plan_date": p.plan_date.isoformat() if p.plan_date else None,
+        "topic": p.topic,
+        "keywords": p.keywords,
+        "target_audience": p.target_audience,
+        "additional_instructions": p.additional_instructions,
+        "status": p.status,
+        "blog_post_id": p.blog_post_id,
+    }
+
+
+def _plan_date(value):
+    if not isinstance(value, str):
+        raise ApiError(422, "invalid", "'plan_date' must be a date YYYY-MM-DD", "plan_date")
+    try:
+        d = date.fromisoformat(value)
+    except ValueError:
+        raise ApiError(422, "invalid", "'plan_date' must be a date YYYY-MM-DD", "plan_date")
+    today = date.today()
+    if not (today <= d <= today + timedelta(days=MAX_PLAN_DAYS_AHEAD)):
+        raise ApiError(422, "out_of_range",
+                       f"'plan_date' must be between today and {MAX_PLAN_DAYS_AHEAD} days ahead", "plan_date")
+    return d
+
+
+@api_bp.route("/blog-plans", methods=["GET"])
+@require_scope(SCOPE_READ)
+def list_blog_plans():
+    plans = (BlogPlan.query.filter_by(store_id=g.store.id)
+             .order_by(BlogPlan.plan_date.desc(), BlogPlan.id.desc()).limit(200).all())
+    return jsonify({"items": [_plan_dict(p) for p in plans]})
+
+
+@api_bp.route("/blog-plans", methods=["POST"])
+@require_scope(SCOPE_CONTENT_WRITE)
+def create_blog_plan():
+    data = _json_body()
+    _reject_unknown(data, BLOG_PLAN_FIELDS)
+    if BlogPlan.query.filter_by(store_id=g.store.id, status="pending").count() >= MAX_PENDING_PLANS:
+        raise ApiError(409, "limit_reached", "Too many pending plan entries")
+    p = BlogPlan(
+        store_id=g.store.id,
+        status="pending",
+        plan_date=_plan_date(data.get("plan_date")),
+        topic=_plain(data.get("topic"), "topic", 255, required=True),
+        keywords=_plain(data.get("keywords"), "keywords", 255) or "",
+        target_audience=_plain(data.get("target_audience"), "target_audience", 255) or "",
+        additional_instructions=_plain(data.get("additional_instructions"), "additional_instructions",
+                                       2000, multiline=True) or "",
+    )
+    db.session.add(p)
+    db.session.commit()
+    return jsonify(_plan_dict(p)), 201

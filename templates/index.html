@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}{{ settings.site_name or 'SmartShop' }} – {{ settings.hero_subtitle or settings.blog_excerpt or _('Your intelligent shopping assistant') }}{% endblock %}
+{% block title %}{{ settings.meta_title or ((settings.site_name or 'SmartShop') ~ ' – ' ~ (settings.hero_subtitle or settings.blog_excerpt or _('Your intelligent shopping assistant'))) }}{% endblock %}
 
 {% block extra_styles %}
 <style>
