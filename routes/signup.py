@@ -12,6 +12,7 @@ from flask_login import login_user, current_user
 from extensions import db, limiter
 from models.user import User, UserRole
 from models.store import Store, StoreSubscriptionStatus, PLAN_CHOICES, DEFAULT_PLAN
+from services import promos
 
 TRIAL_PERIOD_DAYS = 7
 
@@ -116,6 +117,10 @@ def new_store():
             errors.append(_("Потрібно підтвердити, що ви використовуєте платформу для підприємницької діяльності."))
         if not terms_accepted:
             errors.append(_("Потрібно прийняти умови надання послуг (AGB) та політику конфіденційності."))
+        promo_typed = request.form.get("promo_code", "").strip()
+        promo = promos.find_usable(promo_typed) if promo_typed else None
+        if promo_typed and promo is None:
+            errors.append(_("Промокод недійсний або вже не діє."))
 
         if errors:
             for error in errors:
@@ -142,6 +147,7 @@ def new_store():
             trial_ends_at=now + timedelta(days=TRIAL_PERIOD_DAYS),
             terms_accepted_at=now,
             business_purpose_confirmed_at=now,
+            promo_code_id=promo.id if promo else None,
         )
         db.session.add(store)
         db.session.commit()
@@ -151,7 +157,7 @@ def new_store():
         price_id = _get_plan_price_id(plan)
         if STRIPE_AVAILABLE and current_app.config.get("STRIPE_SECRET_KEY") and price_id:
             try:
-                checkout_session = stripe.checkout.Session.create(
+                params = dict(
                     payment_method_types=["card"],
                     line_items=[{"price": price_id, "quantity": 1}],
                     mode="subscription",
@@ -164,6 +170,12 @@ def new_store():
                         "metadata": {"store_id": str(store.id)},
                     },
                 )
+                if promo is not None:
+                    # знижка лише на перший платний місяць (купон repeating 1 міс., див. models/promo.py)
+                    params["discounts"] = [{"promotion_code": promo.stripe_promotion_id}]
+                    params["metadata"]["promo_id"] = str(promo.id)
+                    params["subscription_data"]["metadata"]["promo_id"] = str(promo.id)
+                checkout_session = stripe.checkout.Session.create(**params)
                 return redirect(checkout_session.url)
             except stripe.error.StripeError as e:
                 flash(_("Магазин створено, але не вдалося відкрити оплату: %(error)s. Спробуйте пізніше в адмінці.") % {"error": e}, "warning")
@@ -180,7 +192,9 @@ def new_store():
             admin_url=_store_admin_url(store),
         )
 
-    return render_template("auth/signup.html", plans=PLAN_CHOICES, form={})
+    # ?promo=FELIX у посиланні партнера заповнює поле коду
+    return render_template("auth/signup.html", plans=PLAN_CHOICES,
+                           form={"promo_code": request.args.get("promo", "")[:32]})
 
 
 @signup_bp.route("/success")

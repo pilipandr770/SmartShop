@@ -70,6 +70,13 @@
                 </div>
             </div>
 
+            <div class="form-group">
+                <label for="promo_code">{{ _('Промокод (необов\'язково)') }}</label>
+                <input type="text" id="promo_code" name="promo_code" maxlength="32" autocomplete="off"
+                       value="{{ form.get('promo_code', '') }}" placeholder="FELIX">
+                <small>{{ _('Знижка діє на перший платіж після пробного періоду.') }}</small>
+            </div>
+
             <div class="form-group checkbox-group">
                 <label class="checkbox-label">
                     <input type="checkbox" name="business_purpose_confirmed" required

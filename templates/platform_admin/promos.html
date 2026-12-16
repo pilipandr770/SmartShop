@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{ _('Промокоди') }} – SmartShop AI</title>
+    <style>
+        :root {
+            --bg-main: #050816;
+            --bg-card: #0b1020;
+            --accent: #10b981;
+            --text-main: #f9fafb;
+            --text-muted: #9ca3af;
+            --border-soft: rgba(148, 163, 184, 0.25);
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: radial-gradient(circle at top, #0f172a 0, #020617 45%, #000 100%);
+            color: var(--text-main);
+            min-height: 100vh;
+        }
+        a { color: inherit; }
+        .wrap { max-width: 1200px; margin: 0 auto; padding: 1.5rem; }
+        header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 0.75rem; }
+        h1 { font-size: 1.5rem; margin: 0; }
+        .stat-card {
+            background: var(--bg-card); border: 1px solid var(--border-soft); border-radius: 0.9rem;
+            padding: 1.1rem 1.25rem; margin-bottom: 1.5rem; display: inline-block;
+        }
+        .stat-card .label { font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+        .stat-card .value { font-size: 1.6rem; font-weight: 700; margin-top: 0.3rem; }
+        table { width: 100%; border-collapse: collapse; background: var(--bg-card); border-radius: 0.9rem; overflow: hidden; }
+        th, td { padding: 0.75rem 1rem; text-align: left; border-bottom: 1px solid var(--border-soft); font-size: 0.88rem; }
+        th { color: var(--text-muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; }
+        tr:last-child td { border-bottom: none; }
+        .badge { padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+        .badge-paid { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; }
+        .badge-open { background: rgba(59, 130, 246, 0.15); color: #93c5fd; }
+        .badge-void { background: rgba(148, 163, 184, 0.2); color: var(--text-muted); }
+        .badge-uncollectible { background: rgba(239, 68, 68, 0.15); color: #fca5a5; }
+        .btn {
+            padding: 0.35rem 0.8rem; border-radius: 999px; border: 1px solid var(--border-soft);
+            background: transparent; color: var(--text-main); font-size: 0.78rem; cursor: pointer; text-decoration: none;
+        }
+        .table-wrap { overflow-x: auto; }
+        .error-box { background: rgba(239,68,68,0.12); color: #fca5a5; padding: 0.9rem 1.1rem; border-radius: 0.6rem; margin-bottom: 1.5rem; }
+        .tabs { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; }
+        .tab { padding: 0.5rem 1rem; border-radius: 999px; border: 1px solid var(--border-soft); text-decoration: none; font-size: 0.85rem; color: var(--text-muted); }
+        .tab.active { background: var(--accent); color: #022c22; border-color: var(--accent); font-weight: 600; }
+            form.inline { display: inline; }
+        .card { background: var(--bg-card); border: 1px solid var(--border-soft); border-radius: 0.9rem; padding: 1.25rem; margin-bottom: 1.5rem; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; }
+        label { display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; }
+        input { width: 100%; padding: 0.5rem 0.7rem; border-radius: 0.5rem; border: 1px solid var(--border-soft); background: #020617; color: var(--text-main); }
+        .flash { padding: 0.7rem 1rem; border-radius: 0.6rem; margin-bottom: 1rem; background: rgba(16,185,129,0.12); }
+        .flash.danger { background: rgba(239,68,68,0.12); color: #fca5a5; }
+        h2 { font-size: 1.05rem; margin: 0 0 0.9rem; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <header>
+        <h1>🏷️ {{ _('Партнерські промокоди') }}</h1>
+        <div style="display:flex; gap:0.6rem; align-items:center;">
+            <a href="{{ url_for('platform_admin.dashboard') }}" class="btn">← {{ _('Магазини') }}</a>
+        </div>
+    </header>
+    <div class="tabs">
+        <a href="{{ url_for('platform_admin.dashboard') }}" class="tab">🏪 {{ _('Магазини') }}</a>
+        <a href="{{ url_for('platform_admin.users') }}" class="tab">👥 {{ _('Користувачі') }}</a>
+        <a href="{{ url_for('platform_admin.payments') }}" class="tab">💳 {{ _('Оплати') }}</a>
+        <a href="{{ url_for('platform_admin.promos_page') }}" class="tab active">🏷️ {{ _('Промокоди') }}</a>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+    {% endwith %}
+
+    <div class="card">
+        <h2>{{ _('Новий код') }}</h2>
+        <p style="color:var(--text-muted);font-size:0.85rem;margin-top:0;">{{ _('Знижка діє на перший платний місяць після пробного періоду (купон Stripe на 1 місяць, лише для нових клієнтів). Комісія рахується від першого платежу без ПДВ і стає «до виплати» через 30 днів, якщо не було повернення чи спору. Виплачує людина вручну.') }}</p>
+        <form method="post" action="{{ url_for('platform_admin.promos_create') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="grid">
+                <div><label>{{ _('Код') }}</label><input name="code" required maxlength="32" placeholder="FELIX"></div>
+                <div><label>{{ _('Знижка клієнту, %%') }}</label><input name="percent_off" type="number" min="1" max="50" required value="25"></div>
+                <div><label>{{ _('Комісія партнеру, %%') }}</label><input name="commission_percent" type="number" min="0" max="50" value="25"></div>
+                <div><label>{{ _('Отримувач') }}</label><input name="payee_name" maxlength="200" placeholder="Felix (KI-Agent)"></div>
+                <div><label>{{ _('E-mail отримувача') }}</label><input name="payee_email" type="email" maxlength="200"></div>
+                <div><label>{{ _('Ліміт використань') }}</label><input name="max_redemptions" type="number" min="1"></div>
+                <div><label>{{ _('Діє до (РРРР-ММ-ДД)') }}</label><input name="expires_at" placeholder="2027-12-31"></div>
+                <div><label>{{ _('Примітка') }}</label><input name="note" maxlength="300"></div>
+            </div>
+            <p><button class="btn" type="submit">{{ _('Створити в Stripe') }}</button></p>
+        </form>
+    </div>
+
+    <div class="table-wrap card" style="padding:0;">
+        <table>
+            <thead><tr><th>{{ _('Код') }}</th><th>{{ _('Знижка') }}</th><th>{{ _('Комісія') }}</th><th>{{ _('Отримувач') }}</th><th>{{ _('Використано') }}</th><th>{{ _('Відкрито / виплачено') }}</th><th>{{ _('Статус') }}</th><th></th></tr></thead>
+            <tbody>
+            {% for c in codes %}{% set st = stats.get(c.id, {"n": 0, "open": 0, "paid": 0}) %}
+            <tr>
+                <td><strong>{{ c.code }}</strong>{% if c.note %}<br><small style="color:var(--text-muted)">{{ c.note }}</small>{% endif %}</td>
+                <td>{{ c.percent_off }} %</td>
+                <td>{{ c.commission_percent }} %</td>
+                <td>{{ c.payee_name }}<br><small style="color:var(--text-muted)">{{ c.payee_email }}</small></td>
+                <td>{{ st.n }}{% if c.max_redemptions %} / {{ c.max_redemptions }}{% endif %}</td>
+                <td>{{ "%.2f"|format(st.open / 100) }} € / {{ "%.2f"|format(st.paid / 100) }} €</td>
+                <td>{% if c.usable %}<span class="badge badge-paid">{{ _('активний') }}</span>{% else %}<span class="badge badge-void">{{ _('вимкнено') }}</span>{% endif %}</td>
+                <td>{% if c.active %}<form class="inline" method="post" action="{{ url_for('platform_admin.promos_deactivate', promo_id=c.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn" type="submit">{{ _('Вимкнути') }}</button></form>{% endif %}</td>
+            </tr>
+            {% else %}<tr><td colspan="8" style="color:var(--text-muted)">{{ _('Кодів ще немає.') }}</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <h2>{{ _('Використання і комісії') }}</h2>
+        <form class="inline" method="post" action="{{ url_for('platform_admin.promos_approve_due') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn" type="submit">{{ _('Перевести прострочені «pending» у «до виплати»') }}</button></form>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>{{ _('Дата') }}</th><th>{{ _('Код') }}</th><th>{{ _('Магазин') }}</th><th>{{ _('Сплачено') }}</th><th>{{ _('Знижка') }}</th><th>{{ _('Комісія') }}</th><th>{{ _('Статус') }}</th><th></th></tr></thead>
+            <tbody>
+            {% for r in rows %}
+            <tr>
+                <td>{{ r.created_at.strftime('%d.%m.%Y') if r.created_at }}</td>
+                <td>{{ r.promo.code }}</td>
+                <td>{{ r.store.name if r.store }}</td>
+                <td>{{ "%.2f"|format(r.amount_total / 100) }} €</td>
+                <td>{{ "%.2f"|format(r.amount_discount / 100) }} €</td>
+                <td>{{ "%.2f"|format(r.commission_cents / 100) }} € ({{ r.commission_percent }} %)</td>
+                <td>{{ r.status }}{% if r.void_reason %} · {{ r.void_reason }}{% endif %}{% if r.eligible_at and r.status == 'pending' %}<br><small style="color:var(--text-muted)">{{ _('до') }} {{ r.eligible_at.strftime('%d.%m.%Y') }}</small>{% endif %}</td>
+                <td>
+                    {% if r.status == 'approved' %}<form class="inline" method="post" action="{{ url_for('platform_admin.promos_redemption_action', rid=r.id, action='paid') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn" type="submit">{{ _('Виплачено') }}</button></form>{% endif %}
+                    {% if r.status in ('pending', 'approved') %}<form class="inline" method="post" action="{{ url_for('platform_admin.promos_redemption_action', rid=r.id, action='void') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn" type="submit">{{ _('Скасувати') }}</button></form>{% endif %}
+                </td>
+            </tr>
+            {% else %}<tr><td colspan="8" style="color:var(--text-muted)">{{ _('Використань ще немає.') }}</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+</body>
+</html>
