@@ -1,0 +1,96 @@
+{% extends 'admin/layout.html' %}
+{% block title %}{{ _('API-токени - Адмін панель') }}{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>🔑 {{ _('API-токени') }}</h1>
+    <p class="page-subtitle">{{ _('Доступ для зовнішніх помічників (наприклад, ШІ-агента Felix), які налаштовують вашу вітрину. Токен бачить лише вітрину: тексти, дизайн, категорії, товари, картинки, блоки, чернетки блогу. Замовлення, клієнти, оплати й юридичні дані недоступні, нічого не видаляється.') }}</p>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, message in messages %}
+        <div class="alert alert-{{ category }}">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+{% if new_token %}
+<div class="card" style="margin-bottom: 2rem; border: 2px solid #f59e0b;">
+    <div class="card-header"><h3>{{ _('Ваш новий токен') }}</h3></div>
+    <div class="form-section" style="padding: 1.5rem;">
+        <p>{{ _('Скопіюйте його зараз - більше він не буде показаний. Передавайте лише через захищену форму сервісу, не в листі чи чаті.') }}</p>
+        <input type="text" readonly value="{{ new_token }}" onclick="this.select()" style="width:100%; font-family: monospace; padding: .6rem;">
+    </div>
+</div>
+{% endif %}
+
+<div class="card" style="margin-bottom: 2rem;">
+    <div class="card-header"><h3>{{ _('Створити токен') }}</h3></div>
+    <form method="post" action="{{ url_for('api_tokens.admin_api_tokens_create') }}" class="form-section" style="padding: 1.5rem;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+            <label>{{ _('Назва') }}</label>
+            <input type="text" name="name" maxlength="100" placeholder="Felix" required>
+        </div>
+        <div class="form-group">
+            <label>{{ _('Права') }}</label>
+            {% for s in scopes %}
+            <label style="display:block; font-weight:normal;">
+                <input type="checkbox" name="scopes" value="{{ s }}" {% if s == 'read' %}checked disabled{% endif %}>
+                <code>{{ s }}</code> - {{ _(scope_labels[s]) }}
+            </label>
+            {% endfor %}
+            <input type="hidden" name="scopes" value="read">
+        </div>
+        <div class="form-group">
+            <label>{{ _('Термін дії') }}</label>
+            <select name="days">
+                {% for d in expiry_days %}
+                <option value="{{ d }}" {% if d == 7 %}selected{% endif %}>{{ d }} {{ _('дн.') }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary">{{ _('Створити') }}</button>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-header"><h3>{{ _('Токени') }}</h3></div>
+    <div class="form-section" style="padding: 1.5rem; overflow-x:auto;">
+        {% if tokens %}
+        <table class="table" style="width:100%;">
+            <thead><tr>
+                <th>{{ _('Назва') }}</th><th>{{ _('Префікс') }}</th><th>{{ _('Права') }}</th>
+                <th>{{ _('Діє до') }}</th><th>{{ _('Останнє використання') }}</th><th>{{ _('Статус') }}</th><th></th>
+            </tr></thead>
+            <tbody>
+            {% for t in tokens %}
+            <tr>
+                <td>{{ t.name }}</td>
+                <td><code>{{ t.prefix }}…</code></td>
+                <td>{{ t.scopes }}</td>
+                <td>{{ t.expires_at.strftime('%d.%m.%Y %H:%M') }} UTC</td>
+                <td>{{ t.last_used_at.strftime('%d.%m.%Y %H:%M') ~ ' UTC' if t.last_used_at else '—' }}</td>
+                <td>
+                    {% if t.revoked_at %}{{ _('Відкликано') }}
+                    {% elif t.expires_at <= now %}{{ _('Минув') }}
+                    {% else %}<span style="color:#22c55e;">{{ _('Активний') }}</span>{% endif %}
+                </td>
+                <td>
+                    {% if not t.revoked_at and t.expires_at > now %}
+                    <form method="post" action="{{ url_for('api_tokens.admin_api_tokens_revoke', token_id=t.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-danger btn-sm">{{ _('Відкликати') }}</button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p style="color: var(--text-muted);">{{ _('Токенів ще немає.') }}</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
