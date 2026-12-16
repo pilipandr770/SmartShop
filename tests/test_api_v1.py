@@ -391,3 +391,23 @@ def test_blog_plans_pending_only(client, app, api):
     items = client.get("/api/v1/blog-plans", headers=h).get_json()["items"]
     assert [i["topic"] for i in items] == ["Filterkaffee richtig brühen"]
     assert client.get("/api/v1/blog-plans", headers=H(api["raw_b"])).get_json()["items"] == []
+
+
+def test_storefront_uses_fallbacks_and_store_seo(client, app, api):
+    """Товар лише з базовою назвою не має бути порожнім для німецької мови,
+    а SEO-поля магазину/товару мають потрапляти у <title>/<meta>."""
+    a = api["a"]
+    h = H(api["raw_a"])
+    client.patch(f"/api/v1/products/{a['product_id']}", json={
+        "is_active": True, "short_description": "Kräftiger Röstkaffee",
+        "meta_description": "Espresso-Bohnen frisch geröstet",
+    }, headers=h)
+    client.patch("/api/v1/settings", json={"meta_title": "Rösterei Muster – Kaffee online",
+                                           "meta_description": "Frisch gerösteter Kaffee aus der Region"}, headers=h)
+    host = {"Host": store_host(a["slug"])}
+    html = client.get(f"/product/{a['product_id']}?lang=de", headers=host).get_data(as_text=True)
+    assert "Prod a" in html and "Kräftiger Röstkaffee" in html
+    assert 'content="Espresso-Bohnen frisch geröstet"' in html
+    home = client.get("/?lang=de", headers=host).get_data(as_text=True)
+    assert "<title>Rösterei Muster – Kaffee online</title>" in home
+    assert 'content="Frisch gerösteter Kaffee aus der Region"' in home

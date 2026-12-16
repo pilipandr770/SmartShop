@@ -1,15 +1,15 @@
 {% extends 'base.html' %}
 
 {% set locale = get_locale()|string %}
-{% set product_name = product.name_en if locale == 'en' else (product.name_de if locale == 'de' else product.name) %}
-{% set product_desc = product.description_en if locale == 'en' else (product.description_de if locale == 'de' else (product.description or '')) %}
-{% set product_short_desc = product.short_description_en if locale == 'en' else (product.short_description_de if locale == 'de' else (product.short_description or '')) %}
-{% set product_long_desc = product.long_description_en if locale == 'en' else (product.long_description_de if locale == 'de' else (product.long_description or '')) %}
-{% set category_name = product.category.name_en if (product.category and locale == 'en') else (product.category.name_de if (product.category and locale == 'de') else (product.category.name if product.category else 'products')) %}
+{% set product_name = product.get_name(locale) %}
+{% set product_short_desc = product.get_short_description(locale) %}
+{% set product_long_desc = product.get_long_description(locale) %}
+{% set product_desc = product_short_desc or product_long_desc|striptags %}
+{% set category_name = product.category.get_name(locale) if product.category else 'products' %}
 
-{% block title %}{{ product_name }} - {{ "%.2f"|format(product.price) }}{{ get_currency_symbol(product.currency) }} - SmartShop AI{% endblock %}
+{% block title %}{{ product.meta_title or (product_name ~ ' - ' ~ "%.2f"|format(product.price) ~ get_currency_symbol(product.currency) ~ ' - ' ~ (settings.site_name if settings and settings.site_name else 'SmartShop AI')) }}{% endblock %}
 
-{% block meta_description %}{{ product_desc[:155] if product_desc else 'Buy ' ~ product_name ~ ' online at SmartShop. High quality products with fast delivery.' }}{% endblock %}
+{% block meta_description %}{{ product.meta_description or (product_desc[:155] if product_desc else product_name) }}{% endblock %}
 
 {% block meta_keywords %}{{ product_name }}, buy {{ product_name }}, {{ category_name }}, online shopping{% endblock %}
 
@@ -239,7 +239,7 @@
         <h2>{{ _('Related Products') }}</h2>
         <div class="products-grid">
             {% for p in related %}
-            {% set p_name = p.name_en if locale == 'en' else (p.name_de if locale == 'de' else p.name) %}
+            {% set p_name = p.get_name(locale) %}
             <a href="{{ url_for('storefront.product_page', product_id=p.id) }}" class="product-card">
                 <div class="product-img">
                     <div class="product-img-inner" style="background-image: url('{{ p.image_url or 'https://images.pexels.com/photos/3965545/pexels-photo-3965545.jpeg?auto=compress&cs=tinysrgb&w=800' }}');"></div>

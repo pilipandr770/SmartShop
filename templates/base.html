@@ -7,8 +7,8 @@
 
     {# SEO Meta Tags #}
     <title>{% block title %}SmartShop AI - Intelligent Online Shopping{% endblock %}</title>
-    <meta name="description" content="{% block meta_description %}AI-powered online shopping platform with smart product recommendations. Find the best products with our intelligent assistant.{% endblock %}">
-    <meta name="keywords" content="{% block meta_keywords %}online shopping, AI shopping assistant, smart products, e-commerce, product recommendations{% endblock %}">
+    <meta name="description" content="{% block meta_description %}{{ settings.meta_description if settings and settings.meta_description else 'AI-powered online shopping platform with smart product recommendations. Find the best products with our intelligent assistant.' }}{% endblock %}">
+    <meta name="keywords" content="{% block meta_keywords %}{{ settings.meta_keywords if settings and settings.meta_keywords else 'online shopping, AI shopping assistant, smart products, e-commerce, product recommendations' }}{% endblock %}">
     <meta name="author" content="SmartShop AI">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="{% block canonical_url %}{{ request.url }}{% endblock %}">
@@ -19,7 +19,7 @@
     <meta property="og:title" content="{% block og_title %}{{ self.title() }}{% endblock %}">
     <meta property="og:description" content="{% block og_description %}{{ self.meta_description() }}{% endblock %}">
     <meta property="og:image" content="{% block og_image %}{{ request.url_root }}static/uploads/logo.png{% endblock %}">
-    <meta property="og:site_name" content="SmartShop AI">
+    <meta property="og:site_name" content="{{ settings.site_name if settings and settings.site_name else 'SmartShop AI' }}">
     <meta property="og:locale" content="{{ get_locale().language }}_{{ get_locale().territory or get_locale().language|upper }}">
     
     {# Twitter Card #}
