@@ -21,7 +21,9 @@ TOKEN_PREFIX = "ssk_"
 SCOPE_READ = "read"
 SCOPE_CATALOG_WRITE = "catalog:write"
 SCOPE_CONTENT_WRITE = "content:write"
-ALL_SCOPES = (SCOPE_READ, SCOPE_CATALOG_WRITE, SCOPE_CONTENT_WRITE)
+# Opt-in: switches of the AI seller/blogger and their automation (costs the platform money).
+SCOPE_AUTOMATION_WRITE = "automation:write"
+ALL_SCOPES = (SCOPE_READ, SCOPE_CATALOG_WRITE, SCOPE_CONTENT_WRITE, SCOPE_AUTOMATION_WRITE)
 
 ALLOWED_EXPIRY_DAYS = (1, 7, 30, 90)
 MAX_ACTIVE_TOKENS_PER_STORE = 10

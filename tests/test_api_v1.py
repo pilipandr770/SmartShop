@@ -353,8 +353,8 @@ def test_ai_settings_text_only(client, app, api):
     d = client.get("/api/v1/ai-settings", headers=H(api["raw_ro"])).get_json()
     assert "readonly" in d and "chatbot_enabled" in d["readonly"]
     assert client.patch("/api/v1/ai-settings", json={"chatbot_name": "x"}, headers=H(api["raw_ro"])).status_code == 403
-    for bad in ({"chatbot_enabled": False}, {"auto_publish": True}, {"blogger_auto_generate": True},
-                {"chatbot_temperature": 2}, {"generate_images": True}, {"chatbot_tone": "evil"},
+    for bad in ({"auto_publish": True}, {"chatbot_temperature": 2}, {"image_style": "x"},
+                {"chatbot_tone": "evil"},
                 {"blogger_language": "fr"}, {"blogger_min_words": 50},
                 {"blogger_min_words": 2000, "blogger_max_words": 1000}):
         assert client.patch("/api/v1/ai-settings", json=bad, headers=h).status_code == 422, bad
@@ -372,6 +372,51 @@ def test_ai_settings_text_only(client, app, api):
         assert a.blogger_auto_generate is False or a.blogger_auto_generate is None
         other = AISettings.get_or_create(api["b"]["store_id"])
         assert other.chatbot_name != a.chatbot_name
+
+
+def test_ai_automation_needs_own_scope(client, app, api):
+    h = H(api["raw_a"])
+    # a token without automation:write cannot flip the switches (cost for the platform)
+    for body in ({"chatbot_enabled": False}, {"blogger_auto_generate": True}, {"publish_time": "09:00"}):
+        r = client.patch("/api/v1/ai-settings", json=body, headers=h)
+        assert r.status_code == 403 and r.get_json()["error"] == "insufficient_scope", body
+    with app.app_context():
+        tok, raw = ApiToken.issue(api["a"]["store_id"], "Felix auto", ALL + ["automation:write"], 7)
+        db.session.commit()
+    h2 = H(raw)
+    for bad in ({"chatbot_enabled": "yes"}, {"publish_time": "25:00"}, {"auto_translate_languages": "fr"},
+                {"auto_publish": True}, {"chatbot_temperature": 1}):
+        assert client.patch("/api/v1/ai-settings", json=bad, headers=h2).status_code == 422, bad
+    r = client.patch("/api/v1/ai-settings", json={
+        "chatbot_enabled": True, "blogger_enabled": True, "blogger_auto_generate": True,
+        "generate_images": False, "auto_translate": False, "publish_time": "09:30",
+        "auto_translate_languages": "en,de"}, headers=h2)
+    assert r.status_code == 200, r.get_json()
+    with app.app_context():
+        from models.blog import AISettings
+        a = AISettings.get_or_create(api["a"]["store_id"])
+        assert a.blogger_auto_generate is True and a.publish_time == "09:30" and a.generate_images is False
+        assert not a.auto_publish  # publishing stays with the owner
+
+
+def test_settings_default_currency(client, app, api):
+    h = H(api["raw_a"])
+    assert client.patch("/api/v1/settings", json={"default_currency": "euro"}, headers=h).status_code == 422
+    r = client.patch("/api/v1/settings", json={"default_currency": "EUR"}, headers=h)
+    assert r.status_code == 200 and r.get_json()["default_currency"] == "EUR"
+
+
+def test_settings_shipping_and_shop_rules(client, app, api):
+    h = H(api["raw_a"])
+    for bad in ({"pickup_enabled": "yes"}, {"min_order_amount": -1}, {"products_per_page": 500},
+                {"admin_password_hash": "x"}, {"b2b_auto_approve": True}, {"privacy_policy_text": "x"},
+                {"terms_text": "x"}, {"admin_vat_number": "DE1"}):
+        assert client.patch("/api/v1/settings", json=bad, headers=h).status_code == 422, bad
+    r = client.patch("/api/v1/settings", json={
+        "pickup_enabled": True, "pickup_address": "Hauptstr. 1, 10115 Berlin",
+        "pickup_instructions": "Mo-Fr 10-18 Uhr", "min_order_amount": 15, "products_per_page": 12}, headers=h)
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()["pickup_enabled"] is True and r.get_json()["min_order_amount"] == 15.0
 
 
 def test_blog_plans_pending_only(client, app, api):

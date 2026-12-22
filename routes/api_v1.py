@@ -6,7 +6,7 @@ REST API /api/v1 для зовнішніх агентів (напр. ШІ-фри
 Принципи:
 - автентифікація лише Bearer-токеном магазину (models/api_token.py), без
   сесій/кук; магазин визначається токеном;
-- права (scopes): read / catalog:write / content:write;
+- права (scopes): read / catalog:write / content:write / automation:write (опційно);
 - allowlist полів - тільки вітрина. Немає доступу до замовлень, клієнтів,
   користувачів, оплат, Stripe, юридичних, B2B, доставки, коду в <head>;
 - ШІ-продавець і ШІ-блогер: лише тексти/стиль (ім'я, тон, інструкції,
@@ -29,7 +29,7 @@ from flask import Blueprint, jsonify, request, g, current_app, abort, url_for
 
 from extensions import db, limiter
 from models.api_token import (
-    ApiToken, SCOPE_READ, SCOPE_CATALOG_WRITE, SCOPE_CONTENT_WRITE, hash_token,
+    ApiToken, SCOPE_READ, SCOPE_CATALOG_WRITE, SCOPE_CONTENT_WRITE, SCOPE_AUTOMATION_WRITE, hash_token,
 )
 from models.blog import AISettings, BlogPlan, BlogPost, BlogPostStatus
 from models.homepage_block import HomepageBlock, LINK_TYPE_CHOICES
@@ -283,6 +283,8 @@ SETTINGS_TEXT_FIELDS = {
     "meta_description": (200, False),
     "meta_keywords": (255, False),
     "shipping_info": (3000, True),
+    "pickup_address": (500, True),
+    "pickup_instructions": (3000, True),
 }
 SETTINGS_URL_FIELDS = {
     "logo_url", "favicon_url", "hero_image_url", "about_image_url", "google_maps_url",
@@ -297,7 +299,8 @@ SETTINGS_PRESET_FIELDS = {
 }
 SETTINGS_FIELDS = (
     set(SETTINGS_TEXT_FIELDS) | SETTINGS_URL_FIELDS | set(SETTINGS_PRESET_FIELDS)
-    | {"contact_email", "accent_color"}
+    | {"contact_email", "accent_color", "default_currency", "pickup_enabled", "min_order_amount",
+       "products_per_page"}
 )
 
 
@@ -449,6 +452,16 @@ def patch_settings():
                 raise ApiError(422, "invalid", "'accent_color' must be a hex color like #1a2b3c", field)
             else:
                 changes[field] = value
+        elif field == "pickup_enabled":
+            changes[field] = _bool(value, field)
+        elif field == "min_order_amount":
+            changes[field] = _number(value, field, 0, 100_000, allow_none=False)
+        elif field == "products_per_page":
+            changes[field] = _int(value, field, 4, 60)
+        elif field == "default_currency":
+            if not isinstance(value, str) or not CURRENCY_RE.match(value):
+                raise ApiError(422, "invalid", "'default_currency' must be an ISO code like EUR", field)
+            changes[field] = value
         elif field == "contact_email":
             v = _plain(value, field, 255)
             if v and not EMAIL_RE.match(v):
@@ -810,7 +823,15 @@ AI_CHOICE_FIELDS = {
 }
 AI_INT_FIELDS = {"blogger_min_words": (200, 3000), "blogger_max_words": (300, 5000)}
 AI_WRITE_FIELDS = set(AI_TEXT_FIELDS) | set(AI_CHOICE_FIELDS) | set(AI_INT_FIELDS)
-# Тільки для читання: вмикання, автоматизація і параметри моделі - рішення власника.
+# Перемикачі автоматизації: лише з токеном, що має scope automation:write
+# (власник вмикає його свідомо при створенні токена - це витрати платформи).
+AI_AUTOMATION_BOOL_FIELDS = (
+    "chatbot_enabled", "blogger_enabled", "blogger_auto_generate", "generate_images", "auto_translate",
+)
+AI_AUTOMATION_FIELDS = set(AI_AUTOMATION_BOOL_FIELDS) | {"publish_time", "auto_translate_languages"}
+AI_TRANSLATE_LANGS = ("en", "de", "uk")
+TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+# Тільки для читання завжди: автопублікація (відповідальність за контент) і параметри моделі.
 AI_READONLY_FIELDS = (
     "chatbot_enabled", "blogger_enabled", "auto_publish", "publish_time", "blogger_auto_generate",
     "generate_images", "image_style", "auto_translate", "auto_translate_languages",
@@ -821,6 +842,7 @@ AI_READONLY_FIELDS = (
 def _ai_dict(a):
     d = {f: getattr(a, f) for f in sorted(AI_WRITE_FIELDS)}
     d["readonly"] = {f: getattr(a, f) for f in AI_READONLY_FIELDS}
+    d["automation_fields"] = sorted(AI_AUTOMATION_FIELDS)
     d["choices"] = {f: list(v) for f, v in AI_CHOICE_FIELDS.items()}
     return d
 
@@ -835,11 +857,24 @@ def get_ai_settings():
 @require_scope(SCOPE_CONTENT_WRITE)
 def patch_ai_settings():
     data = _json_body()
-    _reject_unknown(data, AI_WRITE_FIELDS)
+    _reject_unknown(data, AI_WRITE_FIELDS | AI_AUTOMATION_FIELDS)
+    if set(data) & AI_AUTOMATION_FIELDS and not g.api_token.has_scope(SCOPE_AUTOMATION_WRITE):
+        raise ApiError(403, "insufficient_scope", f"Token lacks scope '{SCOPE_AUTOMATION_WRITE}'")
     a = AISettings.get_or_create(g.store.id)
     changes = {}
     for field, value in data.items():
-        if field in AI_TEXT_FIELDS:
+        if field in AI_AUTOMATION_BOOL_FIELDS:
+            changes[field] = _bool(value, field)
+        elif field == "publish_time":
+            if not isinstance(value, str) or not TIME_RE.match(value):
+                raise ApiError(422, "invalid", "'publish_time' must be HH:MM", field)
+            changes[field] = value
+        elif field == "auto_translate_languages":
+            langs = value.split(",") if isinstance(value, str) else None
+            if not langs or any(x not in AI_TRANSLATE_LANGS for x in langs) or len(set(langs)) != len(langs):
+                raise ApiError(422, "invalid", "'auto_translate_languages' must be like 'en,de'", field)
+            changes[field] = ",".join(langs)
+        elif field in AI_TEXT_FIELDS:
             max_len, multiline = AI_TEXT_FIELDS[field]
             changes[field] = _plain(value, field, max_len, multiline=multiline)
         elif field in AI_CHOICE_FIELDS:
