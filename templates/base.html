@@ -37,8 +37,7 @@
 
     {# Шрифт пресету дизайну вітрини (якщо не системний) #}
     {% if active_font and active_font.google_font_url %}
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    {# Шрифти хостяться локально (static/fonts): жодних запитів до Google, IP відвідувача не передається #}
     <link rel="stylesheet" href="{{ active_font.google_font_url }}">
     {% endif %}
     

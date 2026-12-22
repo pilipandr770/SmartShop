@@ -7175,9 +7175,8 @@ msgid "Всі права захищені"
 msgstr "All rights reserved"
 
 #: templates/partials/cookie_banner.html:3
-msgid ""
-"Цей сайт використовує cookie для роботи кошика, входу в акаунт та аналітики."
-msgstr "This site uses cookies for the cart, account login, and analytics."
+msgid "Цей сайт використовує лише технічно необхідні cookie (кошик, вхід в акаунт, збереження вашого вибору). Відстеження та реклама не застосовуються."
+msgstr "This site uses only technically necessary cookies (cart, account login, remembering your choice). No tracking or advertising is used."
 
 #: templates/partials/cookie_banner.html:4
 msgid "Продовжуючи користуватися сайтом, ви погоджуєтесь з"
