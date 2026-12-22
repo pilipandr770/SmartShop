@@ -14,7 +14,7 @@ from flask_login import current_user
 from extensions import db
 from models.api_token import (
     ApiToken, ALL_SCOPES, ALLOWED_EXPIRY_DAYS, MAX_ACTIVE_TOKENS_PER_STORE,
-    SCOPE_READ, SCOPE_CATALOG_WRITE, SCOPE_CONTENT_WRITE,
+    SCOPE_READ, SCOPE_CATALOG_WRITE, SCOPE_CONTENT_WRITE, SCOPE_AUTOMATION_WRITE,
 )
 
 api_tokens_bp = Blueprint("api_tokens", __name__)
@@ -23,6 +23,7 @@ SCOPE_LABELS = {
     SCOPE_READ: "Читання налаштувань, категорій, товарів, блоків і блогу",
     SCOPE_CATALOG_WRITE: "Створення та зміна категорій і товарів (нові товари - вимкнені)",
     SCOPE_CONTENT_WRITE: "Тексти, дизайн-пресети, блоки головної, чернетки блогу",
+    SCOPE_AUTOMATION_WRITE: "Вмикання ШІ-продавця та ШІ-блогера, розклад і автогенерація статей (витрати платформи; автопублікація лишається за власником)",
 }
 
 
