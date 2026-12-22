@@ -406,6 +406,19 @@ def test_settings_default_currency(client, app, api):
     assert r.status_code == 200 and r.get_json()["default_currency"] == "EUR"
 
 
+def test_settings_shipping_and_shop_rules(client, app, api):
+    h = H(api["raw_a"])
+    for bad in ({"pickup_enabled": "yes"}, {"min_order_amount": -1}, {"products_per_page": 500},
+                {"admin_password_hash": "x"}, {"b2b_auto_approve": True}, {"privacy_policy_text": "x"},
+                {"terms_text": "x"}, {"admin_vat_number": "DE1"}):
+        assert client.patch("/api/v1/settings", json=bad, headers=h).status_code == 422, bad
+    r = client.patch("/api/v1/settings", json={
+        "pickup_enabled": True, "pickup_address": "Hauptstr. 1, 10115 Berlin",
+        "pickup_instructions": "Mo-Fr 10-18 Uhr", "min_order_amount": 15, "products_per_page": 12}, headers=h)
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()["pickup_enabled"] is True and r.get_json()["min_order_amount"] == 15.0
+
+
 def test_blog_plans_pending_only(client, app, api):
     from datetime import date, timedelta
     h = H(api["raw_a"])

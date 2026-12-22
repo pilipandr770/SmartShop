@@ -283,6 +283,8 @@ SETTINGS_TEXT_FIELDS = {
     "meta_description": (200, False),
     "meta_keywords": (255, False),
     "shipping_info": (3000, True),
+    "pickup_address": (500, True),
+    "pickup_instructions": (3000, True),
 }
 SETTINGS_URL_FIELDS = {
     "logo_url", "favicon_url", "hero_image_url", "about_image_url", "google_maps_url",
@@ -297,7 +299,8 @@ SETTINGS_PRESET_FIELDS = {
 }
 SETTINGS_FIELDS = (
     set(SETTINGS_TEXT_FIELDS) | SETTINGS_URL_FIELDS | set(SETTINGS_PRESET_FIELDS)
-    | {"contact_email", "accent_color", "default_currency"}
+    | {"contact_email", "accent_color", "default_currency", "pickup_enabled", "min_order_amount",
+       "products_per_page"}
 )
 
 
@@ -449,6 +452,12 @@ def patch_settings():
                 raise ApiError(422, "invalid", "'accent_color' must be a hex color like #1a2b3c", field)
             else:
                 changes[field] = value
+        elif field == "pickup_enabled":
+            changes[field] = _bool(value, field)
+        elif field == "min_order_amount":
+            changes[field] = _number(value, field, 0, 100_000, allow_none=False)
+        elif field == "products_per_page":
+            changes[field] = _int(value, field, 4, 60)
         elif field == "default_currency":
             if not isinstance(value, str) or not CURRENCY_RE.match(value):
                 raise ApiError(422, "invalid", "'default_currency' must be an ISO code like EUR", field)
