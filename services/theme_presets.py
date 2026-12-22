@@ -107,22 +107,22 @@ FONT_PRESETS = {
     "modern_serif": {
         "label": _l("Сучасний серіф"),
         "family": "'Merriweather', Georgia, serif",
-        "google_font_url": "https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&display=swap",
+        "google_font_url": "/static/fonts/merriweather.css",
     },
     "rounded_friendly": {
         "label": _l("Округлий дружній"),
         "family": "'Quicksand', system-ui, sans-serif",
-        "google_font_url": "https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap",
+        "google_font_url": "/static/fonts/quicksand.css",
     },
     "elegant_display": {
         "label": _l("Елегантний"),
         "family": "'Playfair Display', Georgia, serif",
-        "google_font_url": "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&display=swap",
+        "google_font_url": "/static/fonts/playfair-display.css",
     },
     "techno_grotesk": {
         "label": _l("Технологічний"),
         "family": "'Space Grotesk', system-ui, sans-serif",
-        "google_font_url": "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap",
+        "google_font_url": "/static/fonts/space-grotesk.css",
     },
 }
 
