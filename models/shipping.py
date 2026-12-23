@@ -28,11 +28,12 @@ def _get_fernet():
 
 
 class Carrier:
-    DHL = "dhl"
+    DHL = "dhl"          # DHL Express (MyDHL API)
+    DHL_PAKET = "dhl_paket"  # DHL Paket (Parcel DE Shipping API)
     UPS = "ups"
 
-    CHOICES = [DHL, UPS]
-    LABELS = {DHL: "DHL", UPS: "UPS"}
+    CHOICES = [DHL_PAKET, DHL, UPS]
+    LABELS = {DHL: "DHL Express", DHL_PAKET: "DHL Paket", UPS: "UPS"}
 
 
 class CarrierAccount(db.Model):
@@ -46,7 +47,7 @@ class CarrierAccount(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     store_id = db.Column(db.Integer, db.ForeignKey("stores.id"), nullable=False, index=True)
 
-    carrier = db.Column(db.String(20), nullable=False)  # dhl, ups
+    carrier = db.Column(db.String(20), nullable=False)  # dhl, dhl_paket, ups
     is_enabled = db.Column(db.Boolean, default=True)
     is_sandbox = db.Column(db.Boolean, default=True)
 

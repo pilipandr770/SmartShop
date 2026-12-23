@@ -10,10 +10,12 @@
 from models.shipping import CarrierAccount, Carrier
 from .test_provider import TestShippingProvider
 from .dhl_provider import DHLProvider
+from .dhl_paket_provider import DHLPaketProvider
 from .ups_provider import UPSProvider
 
 _PROVIDER_CLASSES = {
     Carrier.DHL: DHLProvider,
+    Carrier.DHL_PAKET: DHLPaketProvider,
     Carrier.UPS: UPSProvider,
 }
 

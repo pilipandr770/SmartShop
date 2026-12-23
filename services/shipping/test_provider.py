@@ -17,7 +17,7 @@ class TestShippingProvider(ShippingProvider):
 
     def get_rates(self, origin, destination, weight_kg):
         weight_kg = weight_kg or 1.0
-        base = 4.5 if self.carrier_name == "dhl" else 5.0
+        base = 4.5 if self.carrier_name in ("dhl", "dhl_paket") else 5.0
         return [
             RateOption(
                 service_code="STANDARD",
