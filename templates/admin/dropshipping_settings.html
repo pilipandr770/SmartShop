@@ -6,6 +6,10 @@
     <p class="page-subtitle">{{ _('Товари постачальника автоматично продаються з вашого магазину і відправляються напряму клієнту') }}</p>
 </div>
 
+<div class="alert alert-warning" style="margin-bottom:1rem;">
+    🚧 {{ _('Дропшиппінг у розробці: інтеграція з CJ Dropshipping ще не перевірена на реальному ключі, трек-номери й залишки постачальника поки не оновлюються автоматично. Не використовуйте для реальних замовлень.') }}
+</div>
+
 {% with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}
         {% for category, message in messages %}

@@ -7354,6 +7354,12 @@ msgstr "Last login"
 msgid "Користувачів не знайдено."
 msgstr "No users found."
 
+msgid "DHL та інші перевізники зараз у розробці: інтеграція ще не перевірена на реальних ключах. Використовуйте самовивіз або вводьте трек-номер вручну в завданні складу."
+msgstr "DHL and other carriers are under development: the integration has not been tested with real keys yet. Use pickup or enter the tracking number manually in the warehouse task."
+
+msgid "Дропшиппінг у розробці: інтеграція з CJ Dropshipping ще не перевірена на реальному ключі, трек-номери й залишки постачальника поки не оновлюються автоматично. Не використовуйте для реальних замовлень."
+msgstr "Dropshipping is under development: the CJ Dropshipping integration has not been tested with a real key yet, and supplier tracking numbers and stock are not updated automatically. Do not use it for real orders."
+
 #~ msgid "order_id required"
 #~ msgstr "order_id required"
 

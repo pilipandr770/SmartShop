@@ -6,6 +6,10 @@
     <p class="page-subtitle">{{ _('DHL/UPS - тарифи в checkout і автоматичні лейбли') }}</p>
 </div>
 
+<div class="alert alert-warning" style="margin-bottom:1rem;">
+    🚧 {{ _('DHL та інші перевізники зараз у розробці: інтеграція ще не перевірена на реальних ключах. Використовуйте самовивіз або вводьте трек-номер вручну в завданні складу.') }}
+</div>
+
 {% with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}
         {% for category, message in messages %}
