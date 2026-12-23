@@ -10,7 +10,7 @@
     <meta name="description" content="{% block meta_description %}{{ settings.meta_description if settings and settings.meta_description else 'AI-powered online shopping platform with smart product recommendations. Find the best products with our intelligent assistant.' }}{% endblock %}">
     <meta name="keywords" content="{% block meta_keywords %}{{ settings.meta_keywords if settings and settings.meta_keywords else 'online shopping, AI shopping assistant, smart products, e-commerce, product recommendations' }}{% endblock %}">
     <meta name="author" content="SmartShop AI">
-    <meta name="robots" content="index, follow">
+    <meta name="robots" content="{{ 'noindex, nofollow' if is_demo_store else 'index, follow' }}">
     <link rel="canonical" href="{% block canonical_url %}{{ request.url }}{% endblock %}">
     
     {# Open Graph / Facebook #}
@@ -506,6 +506,7 @@
     </style>
 </head>
 <body>
+{% if is_demo_store %}<div role="note" style="background:#f59e0b;color:#111;text-align:center;padding:6px 12px;font:600 14px/1.3 system-ui,sans-serif">Demo: Beispiel-Shop zur Ansicht, keine echten Produkte, keine Bestellungen.</div>{% endif %}
 <div class="page">
     <!-- HEADER -->
     {% if g.store and not g.store.is_deleted and g.store.is_active and not g.is_platform_root %}

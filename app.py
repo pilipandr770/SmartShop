@@ -120,6 +120,19 @@ def create_app():
     from services.email_service import init_mail
     init_mail(app)
     
+    # Демо-магазини для показу клієнтам: slug-и з env DEMO_STORE_SLUGS (через кому, напр. "demo").
+    # Вони закриті від індексації (мета-тег, X-Robots-Tag, robots.txt) і показують помітку "Demo".
+    # Без міграції БД: список живе в оточенні сервера.
+    demo_store_slugs = {s.strip().lower() for s in os.environ.get("DEMO_STORE_SLUGS", "").split(",") if s.strip()}
+
+    def is_demo_store():
+        store = getattr(g, "store", None)
+        return bool(store is not None and store.slug in demo_store_slugs)
+
+    @app.context_processor
+    def demo_store_context():
+        return {"is_demo_store": is_demo_store()}
+
     # Security Headers Middleware
     @app.after_request
     def set_security_headers(response):
@@ -160,6 +173,10 @@ def create_app():
             "geolocation=(), microphone=(), camera=(), payment=(self)"
         )
         
+        # Демо-магазини (DEMO_STORE_SLUGS) не для пошуковиків: чужі товари на показі
+        if is_demo_store():
+            response.headers['X-Robots-Tag'] = 'noindex, nofollow, noarchive'
+
         # Hide server information
         response.headers['Server'] = 'SmartShop'
         if 'X-Powered-By' in response.headers:
@@ -1254,6 +1271,8 @@ def create_app():
         який лишився з дорелізу на SaaS/мультитенантність і був невірним
         для будь-якого реального хоста (платформа чи піддомен магазину)."""
         base = request.url_root.rstrip("/")
+        if is_demo_store():
+            return app.response_class("User-agent: *\nDisallow: /\n", mimetype="text/plain")
         content = f"""User-agent: *
 Allow: /
 Disallow: /admin/
