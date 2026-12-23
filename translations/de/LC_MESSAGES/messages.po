@@ -7435,6 +7435,9 @@ msgstr "DHL und weitere Versanddienstleister sind noch in Entwicklung: Die Anbin
 msgid "Дропшиппінг у розробці: інтеграція з CJ Dropshipping ще не перевірена на реальному ключі, трек-номери й залишки постачальника поки не оновлюються автоматично. Не використовуйте для реальних замовлень."
 msgstr "Dropshipping ist in Entwicklung: Die Anbindung an CJ Dropshipping wurde noch nicht mit einem echten Schlüssel getestet, Sendungsnummern und Lagerbestände des Lieferanten werden noch nicht automatisch aktualisiert. Nicht für echte Bestellungen verwenden."
 
+msgid "Безкоштовний самовивіз і ручний трек-номер працюють вже зараз. Інтеграції з DHL/UPS (тарифи, автоматичні накладні) та дропшиппінг — у розробці."
+msgstr "Kostenlose Abholung und manuelle Sendungsnummer funktionieren bereits jetzt. Die Anbindungen an DHL/UPS (Tarife, automatische Versandetiketten) und Dropshipping sind in Entwicklung."
+
 #~ msgid "order_id required"
 #~ msgstr "order_id erforderlich"
 
