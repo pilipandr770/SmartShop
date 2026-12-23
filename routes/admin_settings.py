@@ -3,7 +3,7 @@
 (app.py): двофакторна автентифікація власника, власний домен магазину
 (+ Traefik file-provider реєстрація), Stripe Connect (прийом оплат від
 клієнтів магазину), самостійне видалення акаунту (GDPR "право на
-забуття"), облікові записи перевізників (DHL/UPS) + самовивіз.
+забуття"), облікові записи перевізників (DHL Paket/DHL Express/UPS) + самовивіз.
 
 Об'єднані в один blueprint (а не 5 окремих), бо: (а) кожен розділ сам по
 собі замалий, щоб виправдати окремий файл, (б) є реальна внутрішня
@@ -463,8 +463,35 @@ def admin_delete_account():
 
 
 # =========================================================================
-# Налаштування доставки (DHL/UPS) + самовивіз
+# Налаштування доставки (DHL Paket/DHL Express/UPS) + самовивіз
 # =========================================================================
+
+
+def _carrier_credentials(carrier, form):
+    """Збирає креденшели перевізника з форми (спільно для створення і редагування)."""
+    from models.shipping import Carrier
+    get = lambda key: form.get(key, "").strip()
+    if carrier == Carrier.DHL_PAKET:
+        return {
+            "api_key": get("api_key"),
+            "gkp_user": get("gkp_user"),
+            "gkp_password": get("gkp_password"),
+            "account_number": get("account_number"),
+            "price_domestic": get("price_domestic"),
+            "price_eu": get("price_eu"),
+        }
+    if carrier == Carrier.DHL:
+        return {
+            "api_key": get("api_key"),
+            "api_secret": get("api_secret"),
+            "account_number": get("account_number"),
+        }
+    return {  # ups
+        "client_id": get("client_id"),
+        "client_secret": get("client_secret"),
+        "account_number": get("account_number"),
+    }
+
 
 @settings_bp.route("/admin/settings/shipping", methods=["GET", "POST"])
 @admin_required
@@ -510,18 +537,7 @@ def admin_shipping_account_new():
 
     if request.method == "POST":
         is_sandbox = request.form.get("is_sandbox") == "on"
-        if carrier == Carrier.DHL:
-            credentials = {
-                "api_key": request.form.get("api_key", "").strip(),
-                "api_secret": request.form.get("api_secret", "").strip(),
-                "account_number": request.form.get("account_number", "").strip(),
-            }
-        else:  # ups
-            credentials = {
-                "client_id": request.form.get("client_id", "").strip(),
-                "client_secret": request.form.get("client_secret", "").strip(),
-                "account_number": request.form.get("account_number", "").strip(),
-            }
+        credentials = _carrier_credentials(carrier, request.form)
 
         account = CarrierAccount(
             store_id=g.store.id,
@@ -554,18 +570,7 @@ def admin_shipping_account_edit(id):
     if request.method == "POST":
         account.is_enabled = request.form.get("is_enabled") == "on"
         account.is_sandbox = request.form.get("is_sandbox") == "on"
-        if account.carrier == Carrier.DHL:
-            account.credentials = {
-                "api_key": request.form.get("api_key", "").strip(),
-                "api_secret": request.form.get("api_secret", "").strip(),
-                "account_number": request.form.get("account_number", "").strip(),
-            }
-        else:
-            account.credentials = {
-                "client_id": request.form.get("client_id", "").strip(),
-                "client_secret": request.form.get("client_secret", "").strip(),
-                "account_number": request.form.get("account_number", "").strip(),
-            }
+        account.credentials = _carrier_credentials(account.carrier, request.form)
         account.origin_name = request.form.get("origin_name", "").strip() or None
         account.origin_phone = request.form.get("origin_phone", "").strip() or None
         account.origin_street = request.form.get("origin_street", "").strip() or None

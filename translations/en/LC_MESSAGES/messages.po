@@ -7354,6 +7354,24 @@ msgstr "Last login"
 msgid "Користувачів не знайдено."
 msgstr "No users found."
 
+msgid "ключ додатка з developer.dhl.com"
+msgstr "application key from developer.dhl.com"
+
+msgid "Логін GKP (Geschäftskundenportal)"
+msgstr "GKP username (Geschäftskundenportal)"
+
+msgid "Пароль GKP"
+msgstr "GKP password"
+
+msgid "Ціна DHL Paket по Німеччині, EUR (з вашого договору)"
+msgstr "DHL Paket price within Germany, EUR (per your contract)"
+
+msgid "Ціна DHL Paket International по ЄС, EUR (з вашого договору)"
+msgstr "DHL Paket International price to the EU, EUR (per your contract)"
+
+msgid "DHL Paket не віддає ціну через API, тому тарифи для checkout беруться з цих двох полів. Без них DHL Paket у checkout не показується. Номер акаунту нижче - Abrechnungsnummer (14 знаків) з договору."
+msgstr "DHL Paket does not return a price via the API, so checkout rates come from these two fields. Without them DHL Paket is not shown in checkout. The account number below is the Abrechnungsnummer (14 digits) from the contract."
+
 #~ msgid "order_id required"
 #~ msgstr "order_id required"
 
