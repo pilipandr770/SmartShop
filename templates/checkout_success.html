@@ -81,8 +81,8 @@
     }
 
     .order-details {
-        background: rgba(16, 185, 129, 0.1);
-        border: 1px solid rgba(16, 185, 129, 0.3);
+        background: color-mix(in srgb, var(--accent) 10%, transparent);
+        border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
         border-radius: 0.75rem;
         padding: 1rem;
         margin-bottom: 1.5rem;
@@ -101,7 +101,7 @@
 
     .amount {
         font-weight: 700;
-        color: #bbf7d0;
+        color: var(--price-color);
     }
 
     .status-paid {

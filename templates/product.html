@@ -99,7 +99,7 @@
         border-radius: 1rem;
         overflow: hidden;
         border: 1px solid rgba(148, 163, 184, 0.45);
-        background: radial-gradient(circle at top, rgba(52, 211, 153, 0.16), rgba(15, 23, 42, 1));
+        background: radial-gradient(circle at top, color-mix(in srgb, var(--accent) 16%, transparent), var(--bg-card));
     }
 
     .product-gallery img {
@@ -122,7 +122,7 @@
 
     .product-info .price {
         font-size: 1.5rem;
-        color: #bbf7d0;
+        color: var(--price-color);
         font-weight: 600;
     }
 
@@ -148,7 +148,7 @@
         padding: 0.5rem;
         border-radius: 0.5rem;
         border: 1px solid rgba(148, 163, 184, 0.45);
-        background: rgba(15, 23, 42, 0.8);
+        background: var(--bg-card);
         color: var(--text-main);
         font-size: 1rem;
         text-align: center;

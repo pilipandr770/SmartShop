@@ -150,8 +150,27 @@ FONT_SIZE_PRESETS = {
 DEFAULT_FONT_SIZE_PRESET = "medium"
 
 
+def _luminance(hex_color):
+    h = hex_color.lstrip("#")
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
+    r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    lin = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+
+
+def readable_on(bg_hex, dark="#0b1120", light="#ffffff"):
+    """Колір тексту (темний або білий) з більшим контрастом на заданому фоні -
+    для підписів на кнопках, що залежать від акценту теми."""
+    lum = _luminance(bg_hex)
+    contrast = lambda other: (max(lum, other) + 0.05) / (min(lum, other) + 0.05)
+    return dark if contrast(_luminance(dark)) >= contrast(_luminance(light)) else light
+
+
 def get_theme(preset_key):
-    return THEME_PRESETS.get(preset_key) or THEME_PRESETS[DEFAULT_THEME_PRESET]
+    theme = THEME_PRESETS.get(preset_key) or THEME_PRESETS[DEFAULT_THEME_PRESET]
+    # Копія з обчисленим кольором тексту на акценті (пресети лишаються незмінними).
+    return {**theme, "on_accent": readable_on(theme["accent"])}
 
 
 def get_font(preset_key):
@@ -179,5 +198,6 @@ def with_custom_accent(theme, accent_color):
         return theme
     patched = dict(theme)
     patched["accent"] = accent_color
+    patched["on_accent"] = readable_on(accent_color)
     patched["accent_soft"] = f"color-mix(in srgb, {accent_color} 12%, transparent)"
     return patched
